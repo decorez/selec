@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/dummy_exercise.dart';
+import '../data/dummy_exercises.dart';
 import '../models/exercise.dart';
 import '../widgets/exercise_tile.dart';
 

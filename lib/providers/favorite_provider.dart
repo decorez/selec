@@ -10,7 +10,7 @@ class FavoriteProvider extends ChangeNotifier {
 
   Set<String> get ids => Set.unmodifiable(_ids);
 
-  //TODO: 1. Load saved workout favorit dari device
+  //TODO: 1. load favorite yg sudah tersimpan
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getStringList(_storageKey) ?? [];
@@ -20,7 +20,7 @@ class FavoriteProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  //TODO: 2. Tambah atau hapus favorit, save list terbaru ke device
+  //TODO: 2. tambah atau hapus favorite + simpan ke device
   void toggle(String id) {
     if (!_ids.remove(id)) {
       _ids.add(id);
