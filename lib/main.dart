@@ -1,14 +1,18 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/favorite_provider.dart';
+import 'repositories/exercise_repository.dart';
 import 'screens/main_shell.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  //TODO: 1. Load workout favorit dari local storage
+  final exerciseRepository = ExerciseRepository();
+  await exerciseRepository.seedExercises();
+
   final favorites = FavoriteProvider();
   await favorites.load();
 
