@@ -2,7 +2,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../data/database/database_helper.dart';
-import '../data/dummy_exercise.dart';
+import '../data/dummy_exercises.dart';
 import '../models/exercise.dart';
 
 class ExerciseRepository {
