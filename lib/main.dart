@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/favorite_provider.dart';
+import 'providers/profile_provider.dart';
 import 'providers/workout_provider.dart';
 import 'repositories/exercise_repository.dart';
 import 'screens/main_shell.dart';
@@ -17,8 +18,10 @@ Future<void> main() async {
   //TODO: 2. muat semua data yang tersimpan sebelum aplikasi jalan
   final favorites = FavoriteProvider();
   final workouts = WorkoutProvider();
+  final profile = ProfileProvider();
   await favorites.load();
   await workouts.load();
+  await profile.load();
 
   //TODO: 3. daftarin semua provider biar bisa dipake di semua screen
   runApp(
@@ -26,6 +29,7 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider.value(value: favorites),
         ChangeNotifierProvider.value(value: workouts),
+        ChangeNotifierProvider.value(value: profile),
       ],
       child: const SelecApp(),
     ),

@@ -7,12 +7,10 @@ import '../providers/favorite_provider.dart';
 import '../providers/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/exercise_tile.dart';
+import '../widgets/workout_card.dart';
 import 'favorite_screen.dart';
-import 'workout_detail_screen.dart';
+import 'history_screen.dart';
 import 'workout_screen.dart';
-
-// TODO: 1. ganti streak 0 days dengan value dari workoutprovider
-// TODO: 2. tambah button see all buat liat recent workout dan favorite
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -33,8 +31,13 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                const Expanded(
-                  child: _StatCard(label: 'Streak', value: '0 days'),
+                //TODO: 1. streak diambil dari provider: hari berturut-turut yang ada workout selesai
+                Expanded(
+                  child: _StatCard(
+                    label: 'Streak',
+                    value:
+                        '${workouts.streak} ${workouts.streak == 1 ? 'day' : 'days'}',
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -64,14 +67,24 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          const _SectionHeader(title: 'Recent workouts'),
+          //TODO: 2. tombol See all buat buka riwayat workout lengkap, cuma muncul kalau udah ada workout
+          _SectionHeader(
+            title: 'Recent workouts',
+            actionLabel: workouts.history.isEmpty ? null : 'See all',
+            onAction: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const HistoryScreen()),
+              );
+            },
+          ),
           if (workouts.history.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text('No workouts yet. Start your first one!'),
             )
           else
-            for (final w in workouts.history.take(3)) _WorkoutCard(workout: w),
+            for (final w in workouts.history.take(3)) WorkoutCard(workout: w),
           _SectionHeader(
             title: 'Favorites',
             actionLabel: 'See all',
@@ -121,39 +134,6 @@ class _SectionHeader extends StatelessWidget {
           if (actionLabel != null)
             TextButton(onPressed: onAction, child: Text(actionLabel!)),
         ],
-      ),
-    );
-  }
-}
-
-class _WorkoutCard extends StatelessWidget {
-  final Workout workout;
-
-  const _WorkoutCard({required this.workout});
-
-  @override
-  Widget build(BuildContext context) {
-    final minutes = workout.duration?.inMinutes ?? 0;
-    return Card(
-      color: AppColors.card,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: ListTile(
-        title: Text(workout.name),
-        subtitle: Text(
-          '${formatDate(workout.startedAt)} • $minutes min\n'
-          '${workout.exercises.length} exercises • ${workout.totalSets} sets • '
-          '${formatWeight(workout.totalVolume)} kg',
-        ),
-        isThreeLine: true,
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => WorkoutDetailScreen(workout: workout),
-            ),
-          );
-        },
       ),
     );
   }

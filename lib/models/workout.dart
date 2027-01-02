@@ -1,3 +1,4 @@
+/// Memformat beban agar 60.0 tampil "60" dan 62.5 tetap "62.5".
 String formatWeight(double value) {
   return value % 1 == 0 ? value.toInt().toString() : value.toString();
 }
@@ -8,7 +9,7 @@ String formatDate(DateTime d) {
   return '$day/$month/${d.year}';
 }
 
-//TODO : 1. beban + repetisi + status selesai
+/// Satu baris set dalam workout: beban x repetisi, beserta status selesai.
 class WorkoutSet {
   double weight;
   int reps;
@@ -29,7 +30,7 @@ class WorkoutSet {
       );
 }
 
-//TODO: 2. satu exercise + daftar workout set
+/// Satu exercise di dalam workout, beserta daftar set-nya.
 class WorkoutExercise {
   final String exerciseId;
   final String name;
@@ -57,7 +58,7 @@ class WorkoutExercise {
       );
 }
 
-//TODO: 3. satu sesi workout
+/// Satu sesi workout lengkap.
 class Workout {
   final String id;
   String name;
@@ -73,7 +74,7 @@ class Workout {
     List<WorkoutExercise>? exercises,
   }) : exercises = exercises ?? [];
 
-  //TODO: 4. hitung set yg sudah selesaai
+  /// Hanya set yang sudah selesai (dicentang) yang dihitung.
   int get totalSets => exercises
       .expand((e) => e.sets)
       .where((s) => s.done)
@@ -105,4 +106,12 @@ class Workout {
             .map((e) => WorkoutExercise.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
+}
+
+//TODO: 1. catatan satu exercise di satu sesi workout, isinya cuma set yang udah dicentang
+class ExerciseLog {
+  final DateTime date;
+  final List<WorkoutSet> sets;
+
+  const ExerciseLog({required this.date, required this.sets});
 }

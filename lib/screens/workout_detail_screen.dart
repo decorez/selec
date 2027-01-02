@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/workout.dart';
+import '../providers/workout_provider.dart';
 import '../theme/app_theme.dart';
-
-// TODO: 1. tambah button hapus dari riwayat workout
-// TODO: 2. tambah button untuk start workout dari riwayat workout
+import '../widgets/rename_dialog.dart';
 
 class WorkoutDetailScreen extends StatelessWidget {
   final Workout workout;
@@ -13,10 +13,57 @@ class WorkoutDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    //TODO: 1. watch provider biar judul ikut berubah pas workout diganti namanya
+    context.watch<WorkoutProvider>();
     final minutes = workout.duration?.inMinutes ?? 0;
 
     return Scaffold(
-      appBar: AppBar(title: Text(workout.name)),
+      appBar: AppBar(
+        title: Text(workout.name),
+        actions: [
+          //TODO: 2. tombol ganti nama workout dari riwayat
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Rename workout',
+            onPressed: () async {
+              final newName = await showRenameDialog(context, workout.name);
+              if (newName != null && context.mounted) {
+                context
+                    .read<WorkoutProvider>()
+                    .renameHistoryWorkout(workout, newName);
+              }
+            },
+          ),
+          //TODO: 4. tombol hapus workout dari riwayat, konfirmasi dulu biar ga kepencet
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete workout',
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Delete workout?'),
+                  content: const Text('This workout will be removed from your history.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Delete'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true && context.mounted) {
+                context.read<WorkoutProvider>().deleteHistoryWorkout(workout);
+                Navigator.pop(context);
+              }
+            },
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -39,6 +86,7 @@ class WorkoutDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          //TODO: 3. daftar exercise + set-nya, nanti bisa ditambah tombol ulangi workout
           for (final exercise in workout.exercises)
             Card(
               color: AppColors.card,

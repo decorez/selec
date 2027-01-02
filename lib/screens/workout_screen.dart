@@ -3,76 +3,192 @@ import 'package:provider/provider.dart';
 
 import '../data/dummy_exercises.dart';
 import '../models/workout.dart';
+import '../providers/rest_timer_provider.dart';
 import '../providers/workout_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rename_dialog.dart';
 
-// TODO: 1. tambah rest timer
-// TODO: 2. tampilakn durasi workout di appbar
-// TODO: 3. confirmation sblm hapus workout
-
-class WorkoutScreen extends StatelessWidget {
+class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<WorkoutProvider>();
-    final workout = provider.active;
+  State<WorkoutScreen> createState() => _WorkoutScreenState();
+}
 
-    if (workout == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Workout')),
-        body: const Center(child: Text('No active workout')),
+class _WorkoutScreenState extends State<WorkoutScreen> {
+  //TODO: 1. simpen workout terakhir biar layar ga kedip kosong pas animasi nutup
+  Workout? _lastWorkout;
+
+  //TODO: 2. ganti nama workout lewat dialog
+  Future<void> _rename(WorkoutProvider provider, Workout workout) async {
+    final newName = await showRenameDialog(context, workout.name);
+    if (newName != null) provider.renameWorkout(newName);
+  }
+
+  //TODO: 3. pas Finish: set yang reps-nya udah diisi tapi belum dicentang, tanya user mau dihitung atau dibuang
+  Future<void> _finish(WorkoutProvider provider) async {
+    final filled = provider.filledUnfinishedSets;
+    var countFilled = true;
+
+    if (filled > 0) {
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Unchecked sets'),
+          content: Text(
+            '$filled set(s) have reps but are not checked. Count them as done?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Remove them'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Count them'),
+            ),
+          ],
+        ),
       );
+      if (choice == null) return;
+      countFilled = choice;
+    } else if (provider.completedSets == 0) {
+      //TODO: 8. belum ada satu pun set yang selesai, kasih tau kalau workout ini ga bakal disimpen
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Finish workout?'),
+          content: const Text(
+            'No sets are completed yet, so this workout will not be saved.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep going'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Finish'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(workout.name),
+    if (!mounted) return;
+    Navigator.pop(context);
+    provider.finishWorkout(countFilledSets: countFilled);
+  }
+
+  //TODO: 4. konfirmasi dulu sebelum workout dibuang
+  Future<void> _discard(WorkoutProvider provider) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard workout?'),
+        content: const Text('This workout will be deleted.'),
         actions: [
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              provider.finishWorkout();
-            },
-            child: const Text('Finish'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'discard') {
-                Navigator.pop(context);
-                provider.discardWorkout();
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'discard', child: Text('Discard workout')),
-            ],
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (workout.exercises.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: Text('Add an exercise to get started.')),
-            ),
-          for (var i = 0; i < workout.exercises.length; i++)
-            _ExerciseCard(
-              key: ObjectKey(workout.exercises[i]),
-              exerciseIndex: i,
-              exercise: workout.exercises[i],
-            ),
-          OutlinedButton.icon(
-            onPressed: () => _pickExercise(context),
-            icon: const Icon(Icons.add),
-            label: const Text('Add Exercise'),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Discard'),
           ),
         ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    Navigator.pop(context);
+    provider.discardWorkout();
   }
 
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<WorkoutProvider>();
+    final active = provider.active;
+    if (active != null) _lastWorkout = active;
+    final workout = active ?? _lastWorkout;
+
+    if (workout == null) {
+      return const Scaffold();
+    }
+
+    //TODO: 9. timer istirahat cuma hidup selama layar workout dibuka, jadi ga perlu didaftarin di main.dart
+    return ChangeNotifierProvider(
+      create: (_) => RestTimerProvider(),
+      child: PopScope(
+      //TODO: 5. kalau keluar layar tapi workout masih kosong, otomatis dibuang
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop && active != null && active.exercises.isEmpty) {
+          provider.discardWorkout();
+        }
+      },
+      child: Scaffold(
+        bottomNavigationBar: const _RestTimerBar(),
+        appBar: AppBar(
+          //TODO: 6. judul bisa diketuk buat ganti nama workout
+          title: InkWell(
+            onTap: () => _rename(provider, workout),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(workout.name, overflow: TextOverflow.ellipsis),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.edit_outlined, size: 18),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => _finish(provider),
+              child: const Text('Finish'),
+            ),
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'discard') _discard(provider);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'discard', child: Text('Discard workout')),
+              ],
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (workout.exercises.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('Add an exercise to get started.')),
+              ),
+            for (var i = 0; i < workout.exercises.length; i++)
+              _ExerciseCard(
+                key: ObjectKey(workout.exercises[i]),
+                exerciseIndex: i,
+                exercise: workout.exercises[i],
+              ),
+            OutlinedButton.icon(
+              onPressed: () => _pickExercise(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Add Exercise'),
+            ),
+          ],
+        ),
+      ),
+      ),
+    );
+  }
+
+  //TODO: 7. pilih exercise dari daftar buat ditambah ke workout
   void _pickExercise(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
@@ -143,7 +259,12 @@ class _ExerciseCard extends StatelessWidget {
                 key: ObjectKey(exercise.sets[s]),
                 index: s,
                 set: exercise.sets[s],
-                onToggle: () => provider.toggleSet(exerciseIndex, s),
+                //TODO: 10. pas set baru dicentang (bukan pas dilepas), langsung mulai timer istirahat
+                onToggle: () {
+                  final wasDone = exercise.sets[s].done;
+                  provider.toggleSet(exerciseIndex, s);
+                  if (!wasDone) context.read<RestTimerProvider>().start();
+                },
                 onDelete: () => provider.removeSet(exerciseIndex, s),
               ),
             TextButton.icon(
@@ -212,6 +333,7 @@ class _SetRowState extends State<_SetRow> {
     super.dispose();
   }
 
+  //TODO: 1. tiap user ngetik, nilainya langsung disimpen ke workout yang lagi jalan
   Widget _field(
     TextEditingController controller,
     ValueChanged<String> onChanged, {
@@ -225,7 +347,10 @@ class _SetRowState extends State<_SetRow> {
         isDense: true,
         border: OutlineInputBorder(),
       ),
-      onChanged: onChanged,
+      onChanged: (value) {
+        onChanged(value);
+        context.read<WorkoutProvider>().saveActiveDraft();
+      },
     );
   }
 
@@ -267,6 +392,66 @@ class _SetRowState extends State<_SetRow> {
             onPressed: widget.onDelete,
           ),
         ],
+      ),
+    );
+  }
+}
+
+//TODO: 11. bar timer istirahat di bawah layar, cuma muncul kalau timer lagi jalan
+class _RestTimerBar extends StatelessWidget {
+  const _RestTimerBar();
+
+  String _format(int seconds) {
+    final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+    final rest = (seconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$rest';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final timer = context.watch<RestTimerProvider>();
+    if (!timer.isRunning) return const SizedBox.shrink();
+
+    return SafeArea(
+      child: Container(
+        color: AppColors.cardHighlight,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LinearProgressIndicator(
+              value: (timer.remaining / timer.total).clamp(0.0, 1.0).toDouble(),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.timer_outlined),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Rest ${_format(timer.remaining)}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => timer.adjust(-15),
+                    child: const Text('-15s'),
+                  ),
+                  TextButton(
+                    onPressed: () => timer.adjust(15),
+                    child: const Text('+15s'),
+                  ),
+                  FilledButton(
+                    onPressed: timer.skip,
+                    child: const Text('Skip'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
