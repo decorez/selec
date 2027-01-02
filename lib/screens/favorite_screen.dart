@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/dummy_exercise.dart';
+import '../data/dummy_exercises.dart';
 import '../providers/favorite_provider.dart';
 import '../widgets/exercise_tile.dart';
 

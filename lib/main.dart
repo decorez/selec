@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/favorite_provider.dart';
+import 'providers/workout_provider.dart';
 import 'repositories/exercise_repository.dart';
 import 'screens/main_shell.dart';
 import 'theme/app_theme.dart';
@@ -10,15 +10,23 @@ import 'theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  //TODO: 1. isi tabel exercises dulu, harus sebelum favorites.load() karena favorit butuh datanya (foreign key)
   final exerciseRepository = ExerciseRepository();
   await exerciseRepository.seedExercises();
 
+  //TODO: 2. muat semua data yang tersimpan sebelum aplikasi jalan
   final favorites = FavoriteProvider();
+  final workouts = WorkoutProvider();
   await favorites.load();
+  await workouts.load();
 
+  //TODO: 3. daftarin semua provider biar bisa dipake di semua screen
   runApp(
-    ChangeNotifierProvider.value(
-      value: favorites,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: favorites),
+        ChangeNotifierProvider.value(value: workouts),
+      ],
       child: const SelecApp(),
     ),
   );

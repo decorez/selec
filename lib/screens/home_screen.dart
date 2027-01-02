@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/dummy_exercise.dart';
+import '../data/dummy_exercises.dart';
+import '../models/workout.dart';
 import '../providers/favorite_provider.dart';
+import '../providers/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/exercise_tile.dart';
 import 'favorite_screen.dart';
+import 'workout_detail_screen.dart';
+import 'workout_screen.dart';
+
+// TODO: 1. ganti streak 0 days dengan value dari workoutprovider
+// TODO: 2. tambah button see all buat liat recent workout dan favorite
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -15,20 +22,26 @@ class HomeScreen extends StatelessWidget {
     final favoriteIds = context.watch<FavoriteProvider>().ids;
     final favorites =
         dummyExercises.where((e) => favoriteIds.contains(e.id)).toList();
+    final workouts = context.watch<WorkoutProvider>();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Selec')),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                Expanded(child: _StatCard(label: 'Streak', value: '0 days')),
-                SizedBox(width: 12),
+                const Expanded(
+                  child: _StatCard(label: 'Streak', value: '0 days'),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: _StatCard(label: 'Weekly volume', value: '0 kg'),
+                  child: _StatCard(
+                    label: 'Weekly volume',
+                    value: '${formatWeight(workouts.weeklyVolume)} kg',
+                  ),
                 ),
               ],
             ),
@@ -37,12 +50,28 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: FilledButton.icon(
               onPressed: () {
-                // TODO: 1. button start workout 
+                if (!workouts.hasActive) {
+                  context.read<WorkoutProvider>().startWorkout();
+                }
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const WorkoutScreen()),
+                );
               },
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Start Workout'),
+              icon: Icon(workouts.hasActive ? Icons.play_arrow : Icons.add),
+              label: Text(
+                workouts.hasActive ? 'Continue Workout' : 'Start Workout',
+              ),
             ),
           ),
+          const _SectionHeader(title: 'Recent workouts'),
+          if (workouts.history.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text('No workouts yet. Start your first one!'),
+            )
+          else
+            for (final w in workouts.history.take(3)) _WorkoutCard(workout: w),
           _SectionHeader(
             title: 'Favorites',
             actionLabel: 'See all',
@@ -92,6 +121,39 @@ class _SectionHeader extends StatelessWidget {
           if (actionLabel != null)
             TextButton(onPressed: onAction, child: Text(actionLabel!)),
         ],
+      ),
+    );
+  }
+}
+
+class _WorkoutCard extends StatelessWidget {
+  final Workout workout;
+
+  const _WorkoutCard({required this.workout});
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = workout.duration?.inMinutes ?? 0;
+    return Card(
+      color: AppColors.card,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: ListTile(
+        title: Text(workout.name),
+        subtitle: Text(
+          '${formatDate(workout.startedAt)} • $minutes min\n'
+          '${workout.exercises.length} exercises • ${workout.totalSets} sets • '
+          '${formatWeight(workout.totalVolume)} kg',
+        ),
+        isThreeLine: true,
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => WorkoutDetailScreen(workout: workout),
+            ),
+          );
+        },
       ),
     );
   }
